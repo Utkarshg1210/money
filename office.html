@@ -290,7 +290,7 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute
   <div class="field"><span class="lbl" id="oCatLbl">Category</span><div class="chips" id="oCat"></div></div>
   <div class="field"><span class="lbl" id="oModeLbl">Payment mode</span><div class="chips" id="oMode"></div></div>
   <div class="field" id="oBillBox"><span class="lbl">Billing</span><div class="chips" id="oBilling"></div></div>
-  <label class="field"><span class="lbl">Transaction ref (optional)</span><input id="oRef"></label>
+  <label class="field" hidden><span class="lbl">Transaction ref (optional)</span><input id="oRef"></label>
   <label class="check" id="oInvBox"><input type="checkbox" id="oInv"> Invoice / receipt saved</label>
   <label class="field"><span class="lbl">Note (what it is used for)</span><input id="oNote" placeholder="Optional"></label>
   <div class="err" id="oErr"></div>
@@ -408,7 +408,7 @@ function drawForm(){
   $('fromBox').hidden=!(fType==='out'&&fMethod!=='Cash');
   chipRow($('fFrom'),['Bank / UPI balance','Cash in hand'],fFrom==='cash'?'Cash in hand':'Bank / UPI balance',v=>fFrom=v==='Cash in hand'?'cash':'bank');
   $('catBox').hidden=fType!=='out';$('billBox').hidden=fType!=='out';
-  $('partyBox').hidden=fType==='xfer';$('refBox').hidden=fType==='xfer'||fMethod==='Cash';
+  $('partyBox').hidden=fType==='xfer';$('refBox').hidden=true;
   $('pLbl').textContent=fType==='in'?'Received from':'Paid to / where';
   $('fParty').placeholder=fType==='in'?'e.g. Office, Manager name':'e.g. shop name, cab, courier';
   const past=[...new Set(txs.filter(t=>t.type===fType&&t.party).map(t=>t.party))];
