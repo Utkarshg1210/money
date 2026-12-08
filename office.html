@@ -10,7 +10,6 @@
 <meta name="theme-color" content="#1b4332">
 <link rel="apple-touch-icon" href="office-icon.png">
 <link rel="icon" href="office-icon.png">
-
 <title>Office Expense Book</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -80,6 +79,19 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute
   <button class="q-out" data-add="out">− Spent</button>
   <button class="q-x" data-add="xfer">⇄ Transfer</button>
 </div>
+
+<style>
+.recent{margin-top:16px}
+.recent .rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 4px 8px}
+.recent .rh b{font-size:15px}
+.recent .rh span{font-size:12px;color:var(--mute);font-weight:600}
+.tx{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+</style>
+<section class="recent" id="recentBox">
+  <div class="rh"><b>Last 6 entries</b><span id="recentSum"></span></div>
+  <div id="recentList"></div>
+  <p class="foot" style="margin:2px 4px 0">Tap or press and hold an entry to edit it.</p>
+</section>
 
 <style>
 .monthbar{display:flex;align-items:center;gap:6px;margin:22px 0 10px}
@@ -335,6 +347,11 @@ function render(){
   bars('catBars',group(outs,t=>t.category||'Other'),sOut,'');
   bars('modeBars',group(outs,t=>t.method||'Cash'),sOut,'m');
 
+  const rec=txs.slice(0,6),rIn=rec.filter(t=>t.type==='in').reduce((a,t)=>a+(+t.amount||0),0),rOut=rec.filter(t=>t.type==='out').reduce((a,t)=>a+(+t.amount||0),0);
+  $('recentBox').hidden=!rec.length;
+  $('recentSum').textContent='Received '+money(rIn)+' · Spent '+money(rOut);
+  $('recentList').replaceChildren(...rec.map(row));
+
   renderFilters();
   const q=query.trim().toLowerCase();
   const list=mt.filter(t=>{
@@ -366,10 +383,16 @@ function row(t){
   const title=t.type==='in'?('From '+(t.party||'—')):t.type==='xfer'?(/^Cash deposit/.test(t.method)?'Cash deposited to bank':'ATM / cash withdrawal'):(t.party||t.category||'Expense');
   const sub=[t.type==='out'?t.category:null,t.type!=='xfer'?(t.method==='Cash'?'Cash':t.method+(t.type==='in'?' → bank':(t.type==='out'&&t.from==='cash'?' · from cash':''))):null,t.note].filter(Boolean).join(' · ');
   const sign=t.type==='in'?'+':t.type==='out'?'−':'';
-  return h('button',{class:'tx',type:'button',onclick:()=>openSheet(t.type,t)},
+  let timer=null,held=false;
+  const stop=()=>{clearTimeout(timer);timer=null};
+  const press={ontouchstart:()=>{held=false;timer=setTimeout(()=>{held=true;openSheet(t.type,t)},450)},ontouchend:stop,ontouchmove:stop,ontouchcancel:stop,
+    oncontextmenu:e=>{e.preventDefault()}};
+  const el=h('button',{class:'tx',type:'button',onclick:()=>{if(held){held=false;return}openSheet(t.type,t)}},
     h('div',{class:'ic '+t.type},ic),
     h('div',{class:'mid'},h('div',{class:'t1'},title,t.type==='out'&&!t.bill?h('span',{class:'tag warn'},'no bill'):null),h('div',{class:'t2'},sub||' ')),
-    h('div',{class:'amt num '+(t.type==='xfer'?'':t.type)},sign+money(t.amount)))}
+    h('div',{class:'amt num '+(t.type==='xfer'?'':t.type)},sign+money(t.amount)));
+  el.addEventListener('touchstart',press.ontouchstart,{passive:true});['touchend','touchmove','touchcancel'].forEach(n=>el.addEventListener(n,stop,{passive:true}));el.addEventListener('contextmenu',press.oncontextmenu);
+  return el}
 const FILTERS=[['all','All'],['in','Received'],['out','Spent'],['xfer','Transfers'],['cash','Cash'],['upi','UPI'],['bank','Bank / UPI / Card'],['nobill','No bill']];
 function renderFilters(){const e=$('filters');e.replaceChildren(...FILTERS.map(([k,l])=>h('button',{class:'chip'+(filter===k?' on':''),type:'button',onclick:()=>{filter=k;render()}},l)))}
 
