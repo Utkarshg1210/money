@@ -253,6 +253,7 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute
   <div class="field" id="catBox"><span class="lbl">Category</span><div class="chips" id="fCat"></div></div>
   <label class="field" id="partyBox"><span class="lbl" id="pLbl">Paid to / where</span><input id="fParty" list="partyList"></label>
   <datalist id="partyList"></datalist>
+  <div class="field" id="fromBox"><span class="lbl">Deduct from</span><div class="chips" id="fFrom"></div></div>
   <label class="field" id="refBox"><span class="lbl">UPI / transaction ref (optional)</span><input id="fRef"></label>
   <label class="check" id="billBox"><input type="checkbox" id="fBill"> Bill / receipt kept</label>
   <label class="field"><span class="lbl">Note</span><input id="fNote" placeholder="Optional"></label>
@@ -307,7 +308,7 @@ const LS='office-cash-book-v1';
 /* ---------- balances ---------- */
 function eff(t){const a=+t.amount||0;
   if(t.type==='in')return t.method==='Cash'?[a,0]:[0,a];
-  if(t.type==='out')return t.method==='Cash'?[-a,0]:[0,-a];
+  if(t.type==='out')return(t.method==='Cash'||t.from==='cash')?[-a,0]:[0,-a];
   if(t.type==='xfer')return /^Cash deposit/.test(t.method)?[-a,a]:[a,-a];
   return[0,0]}
 
@@ -363,7 +364,7 @@ function bars(id,rows,total,cls){const e=$(id);e.replaceChildren();
 function row(t){
   const ic=t.type==='in'?'↓':t.type==='xfer'?'⇄':(CAT_IC[t.category]||'•');
   const title=t.type==='in'?('From '+(t.party||'—')):t.type==='xfer'?(/^Cash deposit/.test(t.method)?'Cash deposited to bank':'ATM / cash withdrawal'):(t.party||t.category||'Expense');
-  const sub=[t.type==='out'?t.category:null,t.type!=='xfer'?(t.method==='Cash'?'Cash':t.method+(t.type==='in'?' → bank':'')):null,t.note].filter(Boolean).join(' · ');
+  const sub=[t.type==='out'?t.category:null,t.type!=='xfer'?(t.method==='Cash'?'Cash':t.method+(t.type==='in'?' → bank':(t.type==='out'&&t.from==='cash'?' · from cash':''))):null,t.note].filter(Boolean).join(' · ');
   const sign=t.type==='in'?'+':t.type==='out'?'−':'';
   return h('button',{class:'tx',type:'button',onclick:()=>openSheet(t.type,t)},
     h('div',{class:'ic '+t.type},ic),
@@ -373,7 +374,7 @@ const FILTERS=[['all','All'],['in','Received'],['out','Spent'],['xfer','Transfer
 function renderFilters(){const e=$('filters');e.replaceChildren(...FILTERS.map(([k,l])=>h('button',{class:'chip'+(filter===k?' on':''),type:'button',onclick:()=>{filter=k;render()}},l)))}
 
 /* ---------- form sheet ---------- */
-let fType='out',fMethod='Cash',fCat='Other',editing=null,delArm=false;
+let fType='out',fMethod='Cash',fCat='Other',fFrom='bank',editing=null,delArm=false;
 function chipRow(el,items,val,set){el.replaceChildren(...items.map(i=>h('button',{type:'button',class:'chip'+(i===val?' on':''),onclick:()=>{set(i);drawForm()}},(CAT_IC[i]&&el.id==='fCat'?CAT_IC[i]+' ':'')+i)))}
 function drawForm(){
   document.querySelectorAll('#typeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===fType));
@@ -381,6 +382,8 @@ function drawForm(){
   $('mLbl').textContent=fType==='in'?'Received as':fType==='out'?'Paid by':'Type';
   chipRow($('fMethod'),METHODS[fType],fMethod,v=>fMethod=v);
   chipRow($('fCat'),CATS,fCat,v=>fCat=v);
+  $('fromBox').hidden=!(fType==='out'&&fMethod!=='Cash');
+  chipRow($('fFrom'),['Bank / UPI balance','Cash in hand'],fFrom==='cash'?'Cash in hand':'Bank / UPI balance',v=>fFrom=v==='Cash in hand'?'cash':'bank');
   $('catBox').hidden=fType!=='out';$('billBox').hidden=fType!=='out';
   $('partyBox').hidden=fType==='xfer';$('refBox').hidden=fType==='xfer'||fMethod==='Cash';
   $('pLbl').textContent=fType==='in'?'Received from':'Paid to / where';
@@ -391,7 +394,7 @@ function drawForm(){
 }
 function openSheet(type,t){
   editing=t||null;delArm=false;fType=type;
-  fMethod=t?t.method:(type==='xfer'?METHODS.xfer[0]:'Cash');fCat=t?.category||'Other';
+  fMethod=t?t.method:(type==='xfer'?METHODS.xfer[0]:'Cash');fCat=t?.category||'Other';fFrom=t?.from==='cash'?'cash':'bank';
   $('fAmt').value=t?t.amount:'';$('fDate').value=t?.date||today();$('fParty').value=t?.party||'';
   $('fRef').value=t?.ref||'';$('fNote').value=t?.note||'';$('fBill').checked=t?!!t.bill:true;
   $('fDel').hidden=!t;$('fDel').textContent='Delete';$('fErr').textContent='';
@@ -408,6 +411,7 @@ $('sheet').onsubmit=async e=>{e.preventDefault();
   const rec={type:fType,amount:Math.round(amt*100)/100,date:$('fDate').value,method:fMethod,
     category:fType==='out'?fCat:'',party:fType==='xfer'?'':$('fParty').value.trim().slice(0,120),
     ref:(fType==='xfer'||fMethod==='Cash')?'':$('fRef').value.trim().slice(0,80),
+    from:(fType==='out'&&fMethod!=='Cash'&&fFrom==='cash')?'cash':'',
     bill:fType==='out'?$('fBill').checked:false,note:$('fNote').value.trim().slice(0,300),
     createdAt:editing?.createdAt||Date.now()};
   const id=editing?.id||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
