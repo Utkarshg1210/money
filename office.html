@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Office Expenses">
+<meta name="theme-color" content="#1b4332">
+<link rel="apple-touch-icon" href="office-icon.png">
+<link rel="icon" href="office-icon.png">
+
+<title>Office Expense Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Plan: calm ledger paper; green = money in, brick = money out, indigo = transfers; tabular numbers */
+:root{--bg:#f4f2ec;--card:#fffdf8;--ink:#1d1f1c;--mute:#6b6f68;--line:#e3dfd4;--in:#1f7a4d;--in-bg:#e2f1e7;--out:#b4442f;--out-bg:#f7e5df;--xf:#4f55a0;--xf-bg:#e7e8f6;--acc:#1f4d3a;--acc-ink:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#121412;--card:#1b1e1b;--ink:#ecebe5;--mute:#9aa096;--line:#2d312c;--in:#62c793;--in-bg:#173026;--out:#ef8b74;--out-bg:#3a1f19;--xf:#a6abf2;--xf-bg:#23254a;--acc:#8fd3ae;--acc-ink:#0f2219}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+.num{font-variant-numeric:tabular-nums}.wrap{max-width:760px;margin:0 auto;padding:14px 14px 110px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:22px 4px 8px;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;align-items:center;gap:10px;margin:4px 2px 14px}
+.top h1{font-size:20px;margin:0;font-weight:800;letter-spacing:-.01em;flex:1}
+.status{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--mute)}.dot.ok{background:var(--in)}.dot.warn{background:var(--out)}
+</style>
+<header class="top">
+  <h1>Office Expense Book</h1>
+  <span class="status" id="status"><span class="dot" id="dot"></span><span id="statusTxt">Loading…</span></span>
+</header>
+
+<style>
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin-bottom:14px}
+.tabs button{border:0;background:none;border-radius:11px;padding:9px 6px;font-weight:800;font-size:14px;color:var(--mute)}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.tabs small{display:block;font-weight:600;font-size:11px;opacity:.85}
+</style>
+<nav class="tabs">
+  <button type="button" id="tabBtnCash" class="on">💵 Cash Office Expense<small>Food &amp; small items</small></button>
+  <button type="button" id="tabBtnOnline">💻 Online Expenses<small>Subscriptions &amp; tools</small></button>
+</nav>
+
+<div id="cashTab">
+<p class="foot" style="margin:0 4px 12px">Cash book for food, tea and small office items. Totals here are separate from Online Expenses.</p>
+
+<style>
+.bal{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bal .total{grid-column:1/-1;background:var(--acc);color:var(--acc-ink);border:0}
+.bal .k{font-size:12px;font-weight:600;opacity:.75}
+.bal .v{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.bal .total .v{font-size:30px}
+.bal .s{font-size:12px;opacity:.7;margin-top:2px}
+.neg{color:var(--out)}
+</style>
+<section class="bal">
+  <div class="card total"><div class="k">Total balance with you</div><div class="v num" id="bTotal">₹0</div><div class="s">Cash in hand + bank / UPI, all time</div></div>
+  <div class="card"><div class="k">💵 Cash in hand</div><div class="v num" id="bCash">₹0</div></div>
+  <div class="card"><div class="k">🏦 Bank / UPI</div><div class="v num" id="bBank">₹0</div></div>
+</section>
+
+<style>
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.quick button{border:0;border-radius:14px;padding:13px 6px;font-weight:700;font-size:14px}
+.q-in{background:var(--in-bg);color:var(--in)}.q-out{background:var(--out-bg);color:var(--out)}.q-x{background:var(--xf-bg);color:var(--xf)}
+</style>
+<div class="quick">
+  <button class="q-in" data-add="in">＋ Received</button>
+  <button class="q-out" data-add="out">− Spent</button>
+  <button class="q-x" data-add="xfer">⇄ Transfer</button>
+</div>
+
+<style>
+.monthbar{display:flex;align-items:center;gap:6px;margin:22px 0 10px}
+.monthbar button{background:var(--card);border:1px solid var(--line);border-radius:10px;width:38px;height:38px;font-size:17px}
+.monthbar .m{flex:1;text-align:center;font-weight:800;font-size:17px}
+.msum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.msum .card{padding:11px 12px}.msum .k{font-size:12px;color:var(--mute);font-weight:600}.msum .v{font-weight:800;font-size:17px;margin-top:2px}
+.in{color:var(--in)}.out{color:var(--out)}
+</style>
+<div class="monthbar">
+  <button id="mPrev" aria-label="Previous month">‹</button>
+  <div class="m" id="mLabel">—</div>
+  <button id="mNext" aria-label="Next month">›</button>
+</div>
+<section class="msum">
+  <div class="card"><div class="k">Received</div><div class="v num in" id="sIn">₹0</div></div>
+  <div class="card"><div class="k">Spent</div><div class="v num out" id="sOut">₹0</div></div>
+  <div class="card"><div class="k">No bill</div><div class="v num" id="sNoBill">0</div></div>
+</section>
+
+<style>
+.split{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:620px){.split{grid-template-columns:1.4fr 1fr}}
+.bars .r{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:9px 0;font-size:13px}
+.bars .r b{font-weight:700}
+.bars .track{grid-column:1/-1;height:7px;background:var(--line);border-radius:99px;overflow:hidden}
+.bars .fill{height:100%;background:var(--out);border-radius:99px}
+.bars .fill.m{background:var(--xf)}
+.bars .fill.g{background:var(--in)}
+.empty{color:var(--mute);font-size:13px;padding:6px 0}
+</style>
+<h2>Where the money went</h2>
+<section class="split">
+  <div class="card"><div style="font-weight:700;font-size:13px">By category</div><div class="bars" id="catBars"></div></div>
+  <div class="card"><div style="font-weight:700;font-size:13px">Paid by</div><div class="bars" id="modeBars"></div></div>
+</section>
+
+<style>
+.filters{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.search{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.day{margin:14px 4px 6px;display:flex;justify-content:space-between;font-size:12px;color:var(--mute);font-weight:700}
+.tx{display:flex;gap:11px;align-items:center;padding:11px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:6px;width:100%;text-align:left}
+.ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:16px;flex:none}
+.ic.in{background:var(--in-bg)}.ic.out{background:var(--out-bg)}.ic.xfer{background:var(--xf-bg)}
+.tx .mid{flex:1;min-width:0}
+.tx .t1{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .t2{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .amt{font-weight:800;white-space:nowrap}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--line);color:var(--mute);margin-left:4px;vertical-align:1px}
+.tag.warn{background:var(--out-bg);color:var(--out)}
+</style>
+<h2>Entries</h2>
+<input class="search" id="q" placeholder="Search note, shop, person, ref…" autocomplete="off">
+<div class="filters" id="filters"></div>
+<div id="list"><div class="empty">No entries yet. Tap ＋ Received to add the money you got for office expenses.</div></div>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.tools button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;font-weight:600;font-size:13px}
+.foot{font-size:12px;color:var(--mute);margin-top:12px}
+</style>
+<div class="tools">
+  <button id="exMonth">⬇ Export this month (CSV)</button>
+  <button id="exAll">⬇ Export all (CSV)</button>
+  <button id="cpSum">⧉ Copy month summary</button>
+</div>
+<div class="tools">
+  <button id="bkBtn" type="button">💾 Backup everything</button>
+  <button id="rsBtn" type="button">📂 Restore backup</button>
+</div>
+<input type="file" id="rsFile" accept=".json,application/json" hidden>
+<p class="foot" id="footNote">Your entries are private to you.</p>
+</div>
+
+<div id="onlineTab" hidden>
+<style>
+.msum.o2{grid-template-columns:1fr 1fr}
+.msum.o2 .v{font-size:19px}
+.vseg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:3px;gap:3px;margin:0 0 12px}
+.vseg button{border:0;background:none;border-radius:9px;padding:9px;font-weight:700;color:var(--mute)}
+.vseg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+</style>
+<p class="foot" style="margin:0 4px 12px">Subscriptions and tools bought online, paid by the company or by you. Totals here are separate from the cash book.</p>
+<section class="bal">
+  <div class="card total"><div class="k">To get back from company (all time)</div><div class="v num" id="oPend">₹0</div><div class="s" id="oPendSub">Nothing pending</div></div>
+</section>
+<div class="vseg" id="oView"><button type="button" data-v="out" class="on">Expenses</button><button type="button" data-v="in">Received</button></div>
+<div class="quick" style="grid-template-columns:1fr"><button class="q-x" id="oAdd" type="button">＋ Add online expense</button></div>
+
+<div class="monthbar">
+  <button id="oPrev" type="button" aria-label="Previous month">‹</button>
+  <div class="m" id="oLabel">—</div>
+  <button id="oNext" type="button" aria-label="Next month">›</button>
+</div>
+<div id="oInView" hidden>
+<section class="msum o2">
+  <div class="card"><div class="k">Received this month</div><div class="v num in" id="oInTotal">₹0</div></div>
+  <div class="card"><div class="k">Spent this month</div><div class="v num out" id="oInSpent">₹0</div></div>
+  <div class="card"><div class="k">Received (all time)</div><div class="v num" id="oInAll">₹0</div></div>
+  <div class="card"><div class="k">Received − spent (month)</div><div class="v num" id="oInNet">₹0</div></div>
+</section>
+<h2>Where it came from</h2>
+<section class="split">
+  <div class="card"><div style="font-weight:700;font-size:13px">By source</div><div class="bars" id="oInSrcBars"></div></div>
+  <div class="card"><div style="font-weight:700;font-size:13px">Received in</div><div class="bars" id="oInModeBars"></div></div>
+</section>
+</div>
+<div id="oExpView">
+<section class="msum o2">
+  <div class="card"><div class="k">Total this month</div><div class="v num" id="oTotal">₹0</div></div>
+  <div class="card"><div class="k">Subscriptions / month</div><div class="v num" id="oSubs">₹0</div></div>
+  <div class="card"><div class="k">🏢 Paid by company</div><div class="v num" id="oComp">₹0</div></div>
+  <div class="card"><div class="k">👤 Paid by me</div><div class="v num out" id="oMe">₹0</div></div>
+</section>
+
+<h2>Where it went</h2>
+<section class="split">
+  <div class="card"><div style="font-weight:700;font-size:13px">By category</div><div class="bars" id="oCatBars"></div></div>
+  <div class="card"><div style="font-weight:700;font-size:13px">By payment mode</div><div class="bars" id="oModeBars"></div></div>
+</section>
+</div>
+
+<h2 id="oEntH">Entries</h2>
+<input class="search" id="oQ" placeholder="Search item, vendor, note, ref…" autocomplete="off">
+<div class="filters" id="oFilters"></div>
+<div id="oList"><div class="empty">No online expenses yet. Tap ＋ Add online expense.</div></div>
+
+<div class="tools">
+  <button id="oExMonth" type="button">⬇ Export this month (CSV)</button>
+  <button id="oExAll" type="button">⬇ Export all (CSV)</button>
+  <button id="oCpSum" type="button">⧉ Copy month summary</button>
+</div>
+<p class="foot" id="oFootNote">Your entries are private to you.</p>
+</div>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--card);border-radius:20px 20px 0 0;max-height:92vh;overflow-y:auto;padding:10px 16px 20px;max-width:620px;margin:0 auto;box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+.grab{width:40px;height:4px;border-radius:9px;background:var(--line);margin:2px auto 12px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:none;border-radius:9px;padding:9px;font-weight:700;color:var(--mute)}
+.seg button.on[data-t=in]{background:var(--in-bg);color:var(--in)}.seg button.on[data-t=out]{background:var(--out-bg);color:var(--out)}.seg button.on[data-t=xfer]{background:var(--xf-bg);color:var(--xf)}
+.amtbox{display:flex;align-items:center;gap:4px;font-size:32px;font-weight:800;margin:14px 0 6px;border-bottom:2px solid var(--line);padding-bottom:4px}
+.amtbox input{border:0;background:none;outline:none;width:100%;font-size:32px;font-weight:800}
+.field{display:block;margin-top:12px}.lbl{display:block;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:5px}
+.field input[type=text],.field input[type=date],.field input:not([type]){width:100%;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.check{display:flex;align-items:center;gap:8px;margin-top:14px;font-weight:600;font-size:14px}
+.check input{width:18px;height:18px;accent-color:var(--acc)}
+.actions{display:flex;gap:8px;margin-top:18px;align-items:center}
+.actions button{border-radius:12px;padding:11px 16px;font-weight:700;border:1px solid var(--line);background:none}
+.actions .primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);padding:11px 26px}
+.actions .del{color:var(--out)}
+.err{color:var(--out);font-size:13px;margin-top:8px;min-height:1em}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;z-index:20}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<form class="sheet" id="sheet" hidden autocomplete="off">
+  <div class="grab"></div>
+  <div class="seg" id="typeSeg">
+    <button type="button" data-t="in">Received</button>
+    <button type="button" data-t="out">Spent</button>
+    <button type="button" data-t="xfer">Transfer</button>
+  </div>
+  <label class="amtbox">₹<input id="fAmt" inputmode="decimal" placeholder="0"></label>
+  <label class="field"><span class="lbl">Date</span><input type="date" id="fDate"></label>
+  <div class="field"><span class="lbl" id="mLbl">Paid by</span><div class="chips" id="fMethod"></div></div>
+  <div class="field" id="catBox"><span class="lbl">Category</span><div class="chips" id="fCat"></div></div>
+  <label class="field" id="partyBox"><span class="lbl" id="pLbl">Paid to / where</span><input id="fParty" list="partyList"></label>
+  <datalist id="partyList"></datalist>
+  <label class="field" id="refBox"><span class="lbl">UPI / transaction ref (optional)</span><input id="fRef"></label>
+  <label class="check" id="billBox"><input type="checkbox" id="fBill"> Bill / receipt kept</label>
+  <label class="field"><span class="lbl">Note</span><input id="fNote" placeholder="Optional"></label>
+  <div class="err" id="fErr"></div>
+  <div class="actions">
+    <button type="button" class="del" id="fDel" hidden>Delete</button>
+    <span style="flex:1"></span>
+    <button type="button" id="fCancel">Cancel</button>
+    <button type="submit" class="primary">Save</button>
+  </div>
+</form>
+<form class="sheet" id="oSheet" hidden autocomplete="off">
+  <div class="grab"></div>
+  <div class="vseg" id="oType"><button type="button" data-t="out">Expense</button><button type="button" data-t="in">Received</button></div>
+  <div style="font-weight:800;font-size:16px;margin-bottom:2px" id="oTitle">Online expense</div>
+  <label class="amtbox">₹<input id="oAmt" inputmode="decimal" placeholder="0"></label>
+  <label class="field"><span class="lbl" id="oItemLbl">Item / vendor</span><input id="oItem" list="oItemList" placeholder="e.g. Claude Pro, domain renewal"></label>
+  <datalist id="oItemList"></datalist>
+  <label class="field"><span class="lbl">Date</span><input type="date" id="oDate"></label>
+  <div class="field" id="oPayerBox"><span class="lbl">Who paid</span><div class="chips" id="oPayer"></div></div>
+  <div class="field" id="oReimbBox"><span class="lbl">Reimbursement from company</span><div class="chips" id="oReimb"></div></div>
+  <div class="field"><span class="lbl" id="oCatLbl">Category</span><div class="chips" id="oCat"></div></div>
+  <div class="field"><span class="lbl" id="oModeLbl">Payment mode</span><div class="chips" id="oMode"></div></div>
+  <div class="field" id="oBillBox"><span class="lbl">Billing</span><div class="chips" id="oBilling"></div></div>
+  <label class="field"><span class="lbl">Transaction ref (optional)</span><input id="oRef"></label>
+  <label class="check" id="oInvBox"><input type="checkbox" id="oInv"> Invoice / receipt saved</label>
+  <label class="field"><span class="lbl">Note (what it is used for)</span><input id="oNote" placeholder="Optional"></label>
+  <div class="err" id="oErr"></div>
+  <div class="actions">
+    <button type="button" class="del" id="oDel" hidden>Delete</button>
+    <span style="flex:1"></span>
+    <button type="button" id="oCancel">Cancel</button>
+    <button type="submit" class="primary">Save</button>
+  </div>
+</form>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const CATS=['Travel / Cab','Fuel','Food & Tea','Stationery','Printing / Xerox','Courier','Office supplies','Repairs','Mobile / Internet','Bills','Labour / Wages','Other'];
+const CAT_IC={'Travel / Cab':'🚕','Fuel':'⛽','Food & Tea':'☕','Stationery':'✏️','Printing / Xerox':'🖨️','Courier':'📦','Office supplies':'🗂️','Repairs':'🔧','Mobile / Internet':'📱','Bills':'🧾','Labour / Wages':'👷','Other':'•'};
+const SOURCES=['Office / Company','Manager','Advance','Reimbursement','Opening balance'];
+const METHODS={in:['Cash','UPI','Bank transfer','Cheque'],out:['Cash','UPI','Card','Bank transfer'],xfer:['ATM withdrawal (Bank → Cash)','Cash deposit (Cash → Bank)']};
+const fmt=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2});
+const money=n=>fmt.format(Math.round((+n||0)*100)/100).replace('.00','');
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+
+let txs=[],col=null,useLocal=false,month=today().slice(0,7),filter='all',query='';
+const LS='office-cash-book-v1';
+
+/* ---------- balances ---------- */
+function eff(t){const a=+t.amount||0;
+  if(t.type==='in')return t.method==='Cash'?[a,0]:[0,a];
+  if(t.type==='out')return t.method==='Cash'?[-a,0]:[0,-a];
+  if(t.type==='xfer')return /^Cash deposit/.test(t.method)?[-a,a]:[a,-a];
+  return[0,0]}
+
+/* ---------- tiny DOM helper (text only, never HTML) ---------- */
+function h(tag,attrs,...kids){const e=document.createElement(tag);
+  for(const k in attrs||{}){if(k==='class')e.className=attrs[k];else if(k==='style')e.style.cssText=attrs[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),attrs[k]);else e.setAttribute(k,attrs[k])}
+  for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+
+/* ---------- render ---------- */
+function render(){
+  txs.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
+  let cash=0,bank=0;for(const t of txs){const[c,b]=eff(t);cash+=c;bank+=b}
+  setMoney('bCash',cash);setMoney('bBank',bank);$('bTotal').textContent=money(cash+bank);
+
+  const [y,m]=month.split('-').map(Number);
+  $('mLabel').textContent=new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const mt=txs.filter(t=>(t.date||'').startsWith(month));
+  const sIn=mt.filter(t=>t.type==='in').reduce((s,t)=>s+(+t.amount||0),0);
+  const outs=mt.filter(t=>t.type==='out');
+  const sOut=outs.reduce((s,t)=>s+(+t.amount||0),0);
+  $('sIn').textContent=money(sIn);$('sOut').textContent=money(sOut);
+  const nb=outs.filter(t=>!t.bill).length;$('sNoBill').textContent=nb;$('sNoBill').className='v num'+(nb?' out':'');
+
+  bars('catBars',group(outs,t=>t.category||'Other'),sOut,'');
+  bars('modeBars',group(outs,t=>t.method||'Cash'),sOut,'m');
+
+  renderFilters();
+  const q=query.trim().toLowerCase();
+  const list=mt.filter(t=>{
+    if(filter==='in'||filter==='out'||filter==='xfer'){if(t.type!==filter)return false}
+    if(filter==='cash'&&t.method!=='Cash')return false;
+    if(filter==='upi'&&t.method!=='UPI')return false;
+    if(filter==='bank'&&!(t.type!=='xfer'&&t.method!=='Cash'))return false;
+    if(filter==='nobill'&&!(t.type==='out'&&!t.bill))return false;
+    if(q&&![t.party,t.note,t.ref,t.category,t.method,String(t.amount)].join(' ').toLowerCase().includes(q))return false;
+    return true});
+  const box=$('list');box.replaceChildren();
+  if(!list.length){box.append(h('div',{class:'empty'},txs.length?'Nothing here for this month / filter.':'No entries yet. Tap ＋ Received to add the money you got for office expenses.'));return}
+  let cur=null;
+  for(const t of list){
+    if(t.date!==cur){cur=t.date;
+      const dayT=list.filter(x=>x.date===cur);const dOut=dayT.filter(x=>x.type==='out').reduce((s,x)=>s+(+x.amount||0),0);
+      const d=new Date(cur+'T00:00');
+      box.append(h('div',{class:'day'},h('span',null,d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})),h('span',{class:'num'},dOut?'Spent '+money(dOut):'')))}
+    box.append(row(t))}
+}
+function setMoney(id,v){const e=$(id);e.textContent=money(v);e.classList.toggle('neg',v<0)}
+function group(arr,key){const m={};for(const t of arr){const k=key(t);m[k]=(m[k]||0)+(+t.amount||0)}return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function bars(id,rows,total,cls){const e=$(id);e.replaceChildren();
+  if(!rows.length){e.append(h('div',{class:'empty'},(id.startsWith('oIn')?'Nothing received this month.':'No spending this month.')));return}
+  for(const[k,v]of rows){const pct=total?v/total*100:0;
+    e.append(h('div',{class:'r'},h('span',null,k),h('b',{class:'num'},money(v)+'  ·  '+Math.round(pct)+'%'),h('div',{class:'track'},h('div',{class:'fill '+cls,style:'width:'+Math.max(pct,2)+'%'}))))}}
+function row(t){
+  const ic=t.type==='in'?'↓':t.type==='xfer'?'⇄':(CAT_IC[t.category]||'•');
+  const title=t.type==='in'?('From '+(t.party||'—')):t.type==='xfer'?(/^Cash deposit/.test(t.method)?'Cash deposited to bank':'ATM / cash withdrawal'):(t.party||t.category||'Expense');
+  const sub=[t.type==='out'?t.category:null,t.type!=='xfer'?(t.method==='Cash'?'Cash':t.method+(t.type==='in'?' → bank':'')):null,t.note].filter(Boolean).join(' · ');
+  const sign=t.type==='in'?'+':t.type==='out'?'−':'';
+  return h('button',{class:'tx',type:'button',onclick:()=>openSheet(t.type,t)},
+    h('div',{class:'ic '+t.type},ic),
+    h('div',{class:'mid'},h('div',{class:'t1'},title,t.type==='out'&&!t.bill?h('span',{class:'tag warn'},'no bill'):null),h('div',{class:'t2'},sub||' ')),
+    h('div',{class:'amt num '+(t.type==='xfer'?'':t.type)},sign+money(t.amount)))}
+const FILTERS=[['all','All'],['in','Received'],['out','Spent'],['xfer','Transfers'],['cash','Cash'],['upi','UPI'],['bank','Bank / UPI / Card'],['nobill','No bill']];
+function renderFilters(){const e=$('filters');e.replaceChildren(...FILTERS.map(([k,l])=>h('button',{class:'chip'+(filter===k?' on':''),type:'button',onclick:()=>{filter=k;render()}},l)))}
+
+/* ---------- form sheet ---------- */
+let fType='out',fMethod='Cash',fCat='Other',editing=null,delArm=false;
+function chipRow(el,items,val,set){el.replaceChildren(...items.map(i=>h('button',{type:'button',class:'chip'+(i===val?' on':''),onclick:()=>{set(i);drawForm()}},(CAT_IC[i]&&el.id==='fCat'?CAT_IC[i]+' ':'')+i)))}
+function drawForm(){
+  document.querySelectorAll('#typeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===fType));
+  if(!METHODS[fType].includes(fMethod))fMethod=METHODS[fType][0];
+  $('mLbl').textContent=fType==='in'?'Received as':fType==='out'?'Paid by':'Type';
+  chipRow($('fMethod'),METHODS[fType],fMethod,v=>fMethod=v);
+  chipRow($('fCat'),CATS,fCat,v=>fCat=v);
+  $('catBox').hidden=fType!=='out';$('billBox').hidden=fType!=='out';
+  $('partyBox').hidden=fType==='xfer';$('refBox').hidden=fType==='xfer'||fMethod==='Cash';
+  $('pLbl').textContent=fType==='in'?'Received from':'Paid to / where';
+  $('fParty').placeholder=fType==='in'?'e.g. Office, Manager name':'e.g. shop name, cab, courier';
+  const past=[...new Set(txs.filter(t=>t.type===fType&&t.party).map(t=>t.party))];
+  const sug=fType==='in'?[...new Set([...SOURCES,...past])]:past;
+  $('partyList').replaceChildren(...sug.slice(0,40).map(s=>h('option',{value:s})));
+}
+function openSheet(type,t){
+  editing=t||null;delArm=false;fType=type;
+  fMethod=t?t.method:(type==='xfer'?METHODS.xfer[0]:'Cash');fCat=t?.category||'Other';
+  $('fAmt').value=t?t.amount:'';$('fDate').value=t?.date||today();$('fParty').value=t?.party||'';
+  $('fRef').value=t?.ref||'';$('fNote').value=t?.note||'';$('fBill').checked=t?!!t.bill:true;
+  $('fDel').hidden=!t;$('fDel').textContent='Delete';$('fErr').textContent='';
+  drawForm();$('scrim').hidden=false;$('sheet').hidden=false;
+  if(!t)setTimeout(()=>$('fAmt').focus(),50)}
+function closeSheet(){$('scrim').hidden=true;$('sheet').hidden=true;$('oSheet').hidden=true;editing=null;oEditing=null}
+document.querySelectorAll('#typeSeg button').forEach(b=>b.onclick=()=>{fType=b.dataset.t;drawForm()});
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>openSheet(b.dataset.add));
+$('fCancel').onclick=closeSheet;$('scrim').onclick=closeSheet;
+$('sheet').onsubmit=async e=>{e.preventDefault();
+  const amt=parseFloat(String($('fAmt').value).replace(/[,₹\s]/g,''));
+  if(!(amt>0)){$('fErr').textContent='Enter an amount.';return}
+  if(!$('fDate').value){$('fErr').textContent='Pick a date.';return}
+  const rec={type:fType,amount:Math.round(amt*100)/100,date:$('fDate').value,method:fMethod,
+    category:fType==='out'?fCat:'',party:fType==='xfer'?'':$('fParty').value.trim().slice(0,120),
+    ref:(fType==='xfer'||fMethod==='Cash')?'':$('fRef').value.trim().slice(0,80),
+    bill:fType==='out'?$('fBill').checked:false,note:$('fNote').value.trim().slice(0,300),
+    createdAt:editing?.createdAt||Date.now()};
+  const id=editing?.id||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  try{await save(id,rec);month=rec.date.slice(0,7);closeSheet();toast(editing?'Updated':'Saved');render()}
+  catch(err){$('fErr').textContent=errMsg(err)}};
+$('fDel').onclick=async()=>{if(!editing)return;
+  if(!delArm){delArm=true;$('fDel').textContent='Tap again to delete';return}
+  try{await remove(editing.id);closeSheet();toast('Deleted');render()}catch(err){$('fErr').textContent=errMsg(err)}};
+function errMsg(e){if(e&&e.code==='quota_exceeded')return'Storage is full — export and delete old entries.';if(e&&e.code==='invalid_argument')return'You can only view this book, not edit it.';return'Could not save. Check your connection and try again.'}
+
+/* ---------- storage ---------- */
+async function save(id,rec){
+  if(col){await col.doc(id).set(rec)}
+  const i=txs.findIndex(t=>t.id===id);const full={id,...rec};if(i>=0)txs[i]=full;else txs.push(full);
+  if(useLocal)persistLocal()}
+async function remove(id){if(col)await col.doc(id).delete();txs=txs.filter(t=>t.id!==id);if(useLocal)persistLocal()}
+function persistLocal(){try{localStorage.setItem(LS,JSON.stringify(txs))}catch(e){}}
+function setStatus(txt,kind){$('statusTxt').textContent=txt;$('dot').className='dot '+(kind||'')}
+function startLocal(){useLocal=true;try{txs=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){txs=[]}
+  setStatus('This device only','warn');$('footNote').textContent='Entries are saved in this browser on this device only. Use Backup now and then, so you can restore them if the browser data is cleared.';$('oFootNote').textContent=$('footNote').textContent;try{otx=JSON.parse(localStorage.getItem(LS2)||'[]')}catch(e){otx=[]}renderOnline();render()}
+async function init(){
+  try{if(window.top===window&&!(window.claude&&claude.use))return startLocal()}catch(e){}
+  for(let i=0;i<30&&!(window.claude&&claude.use);i++)await new Promise(r=>setTimeout(r,100));
+  if(!(window.claude&&claude.use))return startLocal();
+  let db,user;try{[db,user]=await Promise.all([claude.use('db'),claude.use('user')])}catch(e){}
+  const uid=user?await user.id():null;
+  if(!db||!uid)return startLocal();
+  col=db.doc('data/users/'+uid+'/book').collection('tx');
+  col2=db.doc('data/users/'+uid+'/online').collection('tx');
+  col2.onSnapshot(s=>{otx=s.docs.map(d=>({id:d.id,...d.data()}));renderOnline()},err=>{setStatus(err.code==='revoked'?'Access changed':'Sync stopped','warn')});
+  const timer=setTimeout(()=>setStatus(txs.length?'May be out of date':'Can’t reach saved data yet','warn'),10000);
+  col.onSnapshot(s=>{txs=s.docs.map(d=>({id:d.id,...d.data()}));
+      if(!s.metadata.fromCache){clearTimeout(timer);setStatus('Synced','ok')}render()},
+    err=>{clearTimeout(timer);setStatus(err.code==='revoked'?'Access changed':'Sync stopped','warn')});
+}
+
+/* ---------- month nav, search, export ---------- */
+function shift(d){let[y,m]=month.split('-').map(Number);m+=d;if(m<1){m=12;y--}if(m>12){m=1;y++}month=y+'-'+pad(m);render()}
+$('mPrev').onclick=()=>shift(-1);$('mNext').onclick=()=>shift(1);
+$('q').oninput=e=>{query=e.target.value;render()};
+function csv(rows){const q=v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const head=['Date','Type','Amount','Mode','Account','Category','Received from / Paid to','Bill kept','Ref','Note'];
+  const lines=rows.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,{in:'Received',out:'Spent',xfer:'Transfer'}[t.type],t.amount,t.method,
+    t.type==='xfer'?(/^Cash deposit/.test(t.method)?'Cash → Bank':'Bank → Cash'):(t.method==='Cash'?'Cash':'Bank'),t.category,t.party,t.type==='out'?(t.bill?'Yes':'No'):'',t.ref,t.note].map(q).join(','));
+  return[head.join(','),...lines].join('\n')}
+async function fileOut(name,data,mime){
+  try{const dl=window.claude&&claude.use?await claude.use('downloads'):null;if(dl){await dl.save({filename:name,data});return true}}catch(e){}
+  if(!useLocal)return false;
+  try{const u=URL.createObjectURL(new Blob([data],{type:mime}));const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){return false}}
+async function exportCsv(rows,name,builder){if(!rows.length)return toast('Nothing to export');
+  const data=(builder||csv)(rows);
+  try{const dl=await claude.use('downloads');if(dl){await dl.save({filename:name,data});return}}catch(e){}
+  if(await fileOut(name,data,'text/csv'))return;
+  try{await navigator.clipboard.writeText(data);toast('CSV copied — paste into Excel / Sheets')}catch(e){toast('Export not available here')}}
+$('exMonth').onclick=()=>exportCsv(txs.filter(t=>t.date.startsWith(month)),'cash-office-expenses-'+month+'.csv');
+$('exAll').onclick=()=>exportCsv(txs,'cash-office-expenses-all.csv');
+$('cpSum').onclick=async()=>{
+  const mt=txs.filter(t=>t.date.startsWith(month));const outs=mt.filter(t=>t.type==='out');
+  const sIn=mt.filter(t=>t.type==='in').reduce((s,t)=>s+t.amount,0),sOut=outs.reduce((s,t)=>s+t.amount,0);
+  let cash=0,bank=0;for(const t of txs){const[c,b]=eff(t);cash+=c;bank+=b}
+  const lines=['Cash office expense — '+$('mLabel').textContent,'Received: '+money(sIn),'Spent: '+money(sOut),'',...group(outs,t=>t.category||'Other').map(([k,v])=>'• '+k+': '+money(v)),'','Cash in hand: '+money(cash),'Bank / UPI: '+money(bank),'Balance: '+money(cash+bank)];
+  try{await navigator.clipboard.writeText(lines.join('\n'));toast('Summary copied')}catch(e){toast('Copy not available here')}};
+let tt;function toast(m){const e=$('toast');e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2200)}
+
+/* ================= ONLINE EXPENSES (separate book, separate totals) ================= */
+const OCATS=['AI subscription','Software / SaaS','Cloud / Hosting','Domain / Website','Ads / Marketing','Courses / Books','Other'];
+const OCAT_IC={'AI subscription':'🤖','Software / SaaS':'🧩','Cloud / Hosting':'☁️','Domain / Website':'🌐','Ads / Marketing':'📣','Courses / Books':'📚','Other':'•'};
+const OMODES=['UPI','Card','Net banking','Bank transfer'];
+const OSRC=['Reimbursement','Company advance','Manager','Refund','Other'];
+const OSRC_IC={'Reimbursement':'↩️','Company advance':'🏢','Manager':'👤','Refund':'💸','Other':'•'};
+const OIMODES=['Bank transfer','UPI','Cash','Cheque'];
+const BILLING=['One-time','Monthly','Yearly'];
+const LS2='office-online-expenses-v1';
+let otx=[],col2=null,oMonth=today().slice(0,7),oFilter='all',oQuery='',oView='out';
+let oEditing=null,oDelArm=false,oF={type:'out',payer:'company',mode:'UPI',cat:'AI subscription',billing:'One-time',reimb:'pending'};
+const sumAmt=arr=>arr.reduce((s,t)=>s+(+t.amount||0),0);
+const oIsIn=t=>t.type==='in';
+
+function setOView(v){oView=v;oFilter='all';oQuery='';$('oQ').value='';
+  document.querySelectorAll('#oView button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('oAdd').textContent=v==='in'?'＋ Add received money':'＋ Add online expense';renderOnline()}
+document.querySelectorAll('#oView button').forEach(b=>b.onclick=()=>setOView(b.dataset.v));
+
+function renderOnline(){
+  otx.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
+  const inV=oView==='in';
+  const exp=otx.filter(t=>!oIsIn(t)),rec=otx.filter(oIsIn);
+  const pend=exp.filter(t=>t.payer==='me'&&t.reimb==='pending');
+  $('oPend').textContent=money(sumAmt(pend));
+  $('oPendSub').textContent=pend.length?pend.length+(pend.length>1?' payments':' payment')+' waiting to be reimbursed':'Nothing pending';
+  const [y,m]=oMonth.split('-').map(Number);
+  $('oLabel').textContent=new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const inMonth=exp.filter(t=>(t.date||'').startsWith(oMonth)),recMonth=rec.filter(t=>(t.date||'').startsWith(oMonth));
+  const mt=inV?recMonth:inMonth;
+  $('oInView').hidden=!inV;$('oExpView').hidden=inV;$('oFilters').hidden=inV;
+  $('oEntH').textContent=inV?'Received entries':'Entries';
+  $('oQ').placeholder=inV?'Search source, note, ref…':'Search item, vendor, note, ref…';
+  if(inV){
+    const rt=sumAmt(recMonth),sp=sumAmt(inMonth);
+    $('oInTotal').textContent=money(rt);$('oInSpent').textContent=money(sp);$('oInAll').textContent=money(sumAmt(rec));
+    $('oInNet').textContent=money(rt-sp);$('oInNet').style.color=rt<sp?'var(--out)':'';
+    bars('oInSrcBars',group(recMonth,t=>t.category||'Other'),rt,'g');
+    bars('oInModeBars',group(recMonth,t=>t.mode||'Bank transfer'),rt,'m');
+  }else{
+    const total=sumAmt(inMonth);
+    $('oTotal').textContent=money(total);
+    $('oComp').textContent=money(sumAmt(inMonth.filter(t=>t.payer==='company')));
+    $('oMe').textContent=money(sumAmt(inMonth.filter(t=>t.payer==='me')));
+    $('oSubs').textContent=money(inMonth.reduce((s,t)=>s+(t.billing==='Monthly'?+t.amount:t.billing==='Yearly'?(+t.amount)/12:0),0));
+    bars('oCatBars',group(inMonth,t=>t.category||'Other'),total,'');
+    bars('oModeBars',group(inMonth,t=>t.mode||'UPI'),total,'m');
+    const F=[['all','All'],['company','Company paid'],['me','Paid by me'],['pending','To get back'],['done','Reimbursed'],['subs','Subscriptions'],['noinv','No invoice']];
+    $('oFilters').replaceChildren(...F.map(([k,l])=>h('button',{class:'chip'+(oFilter===k?' on':''),type:'button',onclick:()=>{oFilter=k;renderOnline()}},l)));
+  }
+  const q=oQuery.trim().toLowerCase();
+  const list=mt.filter(t=>{
+    if(!inV){
+      if(oFilter==='company'&&t.payer!=='company')return false;
+      if(oFilter==='me'&&t.payer!=='me')return false;
+      if(oFilter==='pending'&&!(t.payer==='me'&&t.reimb==='pending'))return false;
+      if(oFilter==='done'&&!(t.payer==='me'&&t.reimb==='done'))return false;
+      if(oFilter==='subs'&&!(t.billing==='Monthly'||t.billing==='Yearly'))return false;
+      if(oFilter==='noinv'&&t.invoice)return false}
+    if(q&&![t.item,t.note,t.ref,t.category,t.mode,String(t.amount)].join(' ').toLowerCase().includes(q))return false;
+    return true});
+  const box=$('oList');box.replaceChildren();
+  if(!list.length){box.append(h('div',{class:'empty'},(inV?rec:exp).length?'Nothing here for this month / filter.':(inV?'No received money yet. Tap ＋ Add received money.':'No online expenses yet. Tap ＋ Add online expense.')));return}
+  let cur=null;
+  for(const t of list){
+    if(t.date!==cur){cur=t.date;const d=new Date(cur+'T00:00');
+      box.append(h('div',{class:'day'},h('span',null,d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})),h('span',null,'')))}
+    box.append(orow(t))}
+}
+function orow(t){
+  if(oIsIn(t)){
+    const sub=[t.category,t.mode,t.note].filter(Boolean).join(' · ');
+    return h('button',{class:'tx',type:'button',onclick:()=>openOnline(t)},
+      h('div',{class:'ic in'},OSRC_IC[t.category]||'•'),
+      h('div',{class:'mid'},h('div',{class:'t1'},t.item||t.category||'Received'),h('div',{class:'t2'},sub||' ')),
+      h('div',{class:'amt num in'},'+'+money(t.amount)))}
+  const sub=[t.category,t.mode,(t.billing&&t.billing!=='One-time')?t.billing:null,t.note].filter(Boolean).join(' · ');
+  const tag=t.payer==='company'?h('span',{class:'tag'},'company'):(t.reimb==='done'?h('span',{class:'tag'},'reimbursed'):h('span',{class:'tag warn'},'to get back'));
+  return h('button',{class:'tx',type:'button',onclick:()=>openOnline(t)},
+    h('div',{class:'ic xfer'},OCAT_IC[t.category]||'•'),
+    h('div',{class:'mid'},h('div',{class:'t1'},t.item||t.category||'Online expense',tag,t.invoice?null:h('span',{class:'tag warn'},'no invoice')),h('div',{class:'t2'},sub||' ')),
+    h('div',{class:'amt num '+(t.payer==='me'?'out':'')},money(t.amount)))}
+
+function oChips(el,pairs,val,set){el.replaceChildren(...pairs.map(([v,l])=>h('button',{type:'button',class:'chip'+(v===val?' on':''),onclick:()=>{set(v);oDraw()}},l)))}
+function oDraw(){
+  const inc=oF.type==='in';
+  document.querySelectorAll('#oType button').forEach(b=>b.classList.toggle('on',b.dataset.t===oF.type));
+  $('oType').hidden=!!oEditing;
+  $('oTitle').textContent=inc?'Received from company':'Online expense';
+  $('oItemLbl').textContent=inc?'From / what for':'Item / vendor';
+  $('oCatLbl').textContent=inc?'Source':'Category';$('oModeLbl').textContent=inc?'Received in':'Payment mode';
+  $('oPayerBox').hidden=inc;$('oBillBox').hidden=inc;$('oInvBox').hidden=inc;
+  const cl=inc?OSRC:OCATS,ml=inc?OIMODES:OMODES;
+  if(!cl.includes(oF.cat))oF.cat=cl[0];if(!ml.includes(oF.mode))oF.mode=ml[0];
+  oChips($('oPayer'),[['company','🏢 Company paid'],['me','👤 Paid by me']],oF.payer,v=>oF.payer=v);
+  oChips($('oReimb'),[['pending','Pending, to get back'],['done','Reimbursed']],oF.reimb,v=>oF.reimb=v);
+  oChips($('oCat'),cl.map(x=>[x,(inc?OSRC_IC:OCAT_IC)[x]+' '+x]),oF.cat,v=>oF.cat=v);
+  oChips($('oMode'),ml.map(x=>[x,x]),oF.mode,v=>oF.mode=v);
+  oChips($('oBilling'),BILLING.map(x=>[x,x]),oF.billing,v=>oF.billing=v);
+  $('oReimbBox').hidden=inc||oF.payer!=='me';
+  $('oDel').textContent=oDelArm?'Tap again to delete':'Delete';
+  const past=[...new Set(otx.filter(t=>oIsIn(t)===inc).map(t=>t.item).filter(Boolean))];
+  $('oItemList').replaceChildren(...past.slice(0,40).map(s=>h('option',{value:s})));
+}
+document.querySelectorAll('#oType button').forEach(b=>b.onclick=()=>{oF.type=b.dataset.t;oDraw()});
+function openOnline(t){
+  oEditing=t||null;oDelArm=false;
+  const inc=t?oIsIn(t):oView==='in';
+  oF={type:inc?'in':'out',payer:t?.payer||'company',mode:t?.mode||(inc?'Bank transfer':'UPI'),cat:t?.category||(inc?'Reimbursement':'AI subscription'),billing:t?.billing||'One-time',reimb:t?.reimb||'pending'};
+  $('oAmt').value=t?t.amount:'';$('oDate').value=t?.date||today();$('oItem').value=t?.item||'';
+  $('oRef').value=t?.ref||'';$('oNote').value=t?.note||'';$('oInv').checked=t&&!inc?!!t.invoice:true;
+  $('oDel').hidden=!t;$('oErr').textContent='';
+  oDraw();$('sheet').hidden=true;$('scrim').hidden=false;$('oSheet').hidden=false;
+  if(!t)setTimeout(()=>$('oAmt').focus(),50)}
+$('oAdd').onclick=()=>openOnline();
+$('oCancel').onclick=closeSheet;
+$('oSheet').onsubmit=async e=>{e.preventDefault();
+  const amt=parseFloat(String($('oAmt').value).replace(/[,₹\s]/g,''));
+  if(!(amt>0)){$('oErr').textContent='Enter an amount.';return}
+  if(!$('oDate').value){$('oErr').textContent='Pick a date.';return}
+  const was=!!oEditing,inc=oF.type==='in';
+  const base={amount:Math.round(amt*100)/100,date:$('oDate').value,item:$('oItem').value.trim().slice(0,120),category:oF.cat,mode:oF.mode,
+    ref:$('oRef').value.trim().slice(0,80),note:$('oNote').value.trim().slice(0,300),createdAt:oEditing?.createdAt||Date.now()};
+  const rec=inc?{...base,type:'in'}:{...base,payer:oF.payer,reimb:oF.payer==='me'?oF.reimb:'',billing:oF.billing,invoice:$('oInv').checked};
+  const id=oEditing?.id||('o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  try{await osave(id,rec);oMonth=rec.date.slice(0,7);closeSheet();toast(was?'Updated':'Saved');
+    if(oView!==oF.type)setOView(oF.type);else renderOnline()}
+  catch(err){$('oErr').textContent=errMsg(err)}};
+$('oDel').onclick=async()=>{if(!oEditing)return;
+  if(!oDelArm){oDelArm=true;$('oDel').textContent='Tap again to delete';return}
+  try{await oremove(oEditing.id);closeSheet();toast('Deleted');renderOnline()}catch(err){$('oErr').textContent=errMsg(err)}};
+function persistLocalO(){try{localStorage.setItem(LS2,JSON.stringify(otx))}catch(e){}}
+async function osave(id,rec){if(col2)await col2.doc(id).set(rec);
+  const i=otx.findIndex(t=>t.id===id);const full={id,...rec};if(i>=0)otx[i]=full;else otx.push(full);if(useLocal)persistLocalO()}
+async function oremove(id){if(col2)await col2.doc(id).delete();otx=otx.filter(t=>t.id!==id);if(useLocal)persistLocalO()}
+function oshift(d){let[y,m]=oMonth.split('-').map(Number);m+=d;if(m<1){m=12;y--}if(m>12){m=1;y++}oMonth=y+'-'+pad(m);renderOnline()}
+$('oPrev').onclick=()=>oshift(-1);$('oNext').onclick=()=>oshift(1);
+$('oQ').oninput=e=>{oQuery=e.target.value;renderOnline()};
+function ocsv(rows){const q=v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const head=['Type','Date','Item / vendor / from','Category / source','Amount','Paid by','Payment mode / received in','Billing','Reimbursement','Invoice saved','Ref','Note'];
+  const lines=rows.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>oIsIn(t)
+    ?['Received',t.date,t.item,t.category,t.amount,'',t.mode,'','','',t.ref,t.note].map(q).join(',')
+    :['Expense',t.date,t.item,t.category,t.amount,t.payer==='me'?'Me':'Company',t.mode,t.billing,t.payer==='me'?(t.reimb==='done'?'Reimbursed':'Pending'):'',t.invoice?'Yes':'No',t.ref,t.note].map(q).join(','));
+  return[head.join(','),...lines].join('\n')}
+$('oExMonth').onclick=()=>exportCsv(otx.filter(t=>t.date.startsWith(oMonth)),'online-expenses-'+oMonth+'.csv',ocsv);
+$('oExAll').onclick=()=>exportCsv(otx,'online-expenses-all.csv',ocsv);
+$('oCpSum').onclick=async()=>{
+  const mm=otx.filter(t=>t.date.startsWith(oMonth)),mt=mm.filter(t=>!oIsIn(t)),rc=mm.filter(oIsIn);const total=sumAmt(mt);
+  const pend=sumAmt(otx.filter(t=>!oIsIn(t)&&t.payer==='me'&&t.reimb==='pending'));
+  const lines=['Online expenses — '+$('oLabel').textContent,'Total: '+money(total),'Paid by company: '+money(sumAmt(mt.filter(t=>t.payer==='company'))),'Paid by me: '+money(sumAmt(mt.filter(t=>t.payer==='me'))),'Received from company: '+money(sumAmt(rc)),'',...group(mt,t=>t.category||'Other').map(([k,v])=>'• '+k+': '+money(v)),'','To get back from company (all time): '+money(pend)];
+  try{await navigator.clipboard.writeText(lines.join('\n'));toast('Summary copied')}catch(e){toast('Copy not available here')}};
+
+/* ---------- backup / restore (both books) ---------- */
+$('bkBtn').onclick=async()=>{if(!txs.length&&!otx.length)return toast('Nothing to back up yet');
+  const data=JSON.stringify({app:'office-expense-book',v:1,saved:new Date().toISOString(),cash:txs,online:otx},null,1);
+  if(!(await fileOut('office-expense-backup-'+today()+'.json',data,'application/json')))toast('Backup isn’t available here')};
+$('rsBtn').onclick=()=>$('rsFile').click();
+$('rsFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());if(j.app!=='office-expense-book')throw 0;
+    const ok=t=>t&&typeof t.id==='string'&&+t.amount>0&&/^\d{4}-\d{2}-\d{2}$/.test(t.date||'');
+    let n=0;
+    for(const t of (Array.isArray(j.cash)?j.cash:[])){if(!ok(t))continue;const {id,...r}=t;await save(id,r);n++}
+    for(const t of (Array.isArray(j.online)?j.online:[])){if(!ok(t))continue;const {id,...r}=t;await osave(id,r);n++}
+    render();renderOnline();toast('Restored '+n+' entries')}catch(err){toast('That isn’t a valid backup file')}};
+
+/* ---------- tabs ---------- */
+function showTab(n,setHash){const on=n==='online';
+  $('cashTab').hidden=on;$('onlineTab').hidden=!on;
+  $('tabBtnCash').classList.toggle('on',!on);$('tabBtnOnline').classList.toggle('on',on);closeSheet();
+  if(setHash){try{location.hash=on?'online':'cash'}catch(e){}}}
+$('tabBtnCash').onclick=()=>showTab('cash',true);$('tabBtnOnline').onclick=()=>showTab('online',true);
+addEventListener('hashchange',()=>{const on=location.hash==='#online';if(on!==!$('onlineTab').hidden)showTab(on?'online':'cash')});
+if(location.hash==='#online')showTab('online');
+
+render();renderOnline();init();
+</script>
+</body>
+</html>
