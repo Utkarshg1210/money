@@ -10,7 +10,6 @@
 <meta name="theme-color" content="#534ab7">
 <link rel="apple-touch-icon" href="personal-icon.png">
 <link rel="icon" href="personal-icon.png">
-
 <title>Personal Expenses</title>
 <style>
 /* Plan: modern dashboard — Expenses/Income switch, bold hero with daily bars, bento tiles (donut + stats), progress-bar category rows, floating add button */
@@ -402,6 +401,18 @@ $('rsFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
 let tt;function toast(m){const e=$('toast');e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2200)}
 
 render();init();
+
+/* ---------- auto-update (standalone web app only) ---------- */
+const BUILD='20261210a';
+(async function checkUpdate(){
+  try{
+    if(!(window.top===window&&!(window.claude&&claude.use)))return;
+    const last=+localStorage.getItem('upd-at')||0;if(Date.now()-last<60000)return;
+    const r=await fetch(location.pathname,{cache:'reload'});const t=await r.text();
+    const m=t.match(/const BUILD='([^']+)'/);
+    if(m&&m[1]!==BUILD){localStorage.setItem('upd-at',String(Date.now()));location.reload()}
+  }catch(e){}
+})();
 </script>
 </body>
 </html>
