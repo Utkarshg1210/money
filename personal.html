@@ -377,7 +377,9 @@ async function fileOut(name,data,mime){
   try{const u=URL.createObjectURL(new Blob([data],{type:mime}));const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){return false}}
 function csv(rows){const q=v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const lines=rows.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[isIn(t)?'Income':'Expense',t.date,t.item,t.category,t.amount,t.mode,t.note].map(q).join(','));
-  return[['Type','Date','Where / from','Category or source','Amount','Paid by / received in','Note'].join(','),...lines].join('\n')}
+  const sm=a=>Math.round(a.reduce((x,t)=>x+(+t.amount||0),0)*100)/100,inc=sm(rows.filter(isIn)),ex=sm(rows.filter(t=>!isIn(t)));
+  const tot=[['TOTAL Income','','','',inc],['TOTAL Expenses','','','',ex],['SAVED (income - expenses)','','','',Math.round((inc-ex)*100)/100]].map(r=>r.map(q).join(','));
+  return[['Type','Date','Where / from','Category or source','Amount','Paid by / received in','Note'].join(','),...lines,'',...tot].join('\n')}
 async function exportCsv(rows,name){if(!rows.length)return toast('Nothing to export');
   const data=csv(rows);
   try{const dl=await claude.use('downloads');if(dl){await dl.save({filename:name,data});return}}catch(e){}
@@ -412,6 +414,23 @@ const BUILD='20261210a';
     const m=t.match(/const BUILD='([^']+)'/);
     if(m&&m[1]!==BUILD){localStorage.setItem('upd-at',String(Date.now()));location.reload()}
   }catch(e){}
+})();
+
+/* ---------- pull down to refresh (standalone web app only) ---------- */
+(function(){
+  if(!(window.top===window&&!(window.claude&&claude.use)))return;
+  const ind=document.createElement('div');
+  ind.style.cssText='position:fixed;left:50%;top:0;transform:translate(-50%,-60px);z-index:50;padding:8px 16px;border-radius:99px;background:#222;color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .15s';
+  ind.textContent='↓ Pull to refresh';document.body.append(ind);
+  let y0=null,d=0;
+  const sheetOpen=()=>['sheet','oSheet'].some(i=>{const e=document.getElementById(i);return e&&!e.hidden});
+  addEventListener('touchstart',e=>{y0=(window.scrollY<=0&&!sheetOpen())?e.touches[0].clientY:null;d=0},{passive:true});
+  addEventListener('touchmove',e=>{if(y0==null)return;d=e.touches[0].clientY-y0;
+    if(d>10){ind.style.opacity='1';ind.style.transform='translate(-50%,'+(Math.min(d,140)*.5-10+(window.visualViewport?0:0))+'px)';ind.textContent=d>90?'Release to refresh':'↓ Pull to refresh'}
+    else{ind.style.opacity='0'}},{passive:true});
+  addEventListener('touchend',async()=>{
+    if(y0!=null&&d>90){ind.textContent='Updating…';try{await fetch(location.pathname,{cache:'reload'})}catch(e){}location.reload();return}
+    y0=null;d=0;ind.style.opacity='0';ind.style.transform='translate(-50%,-60px)'},{passive:true});
 })();
 </script>
 </body>

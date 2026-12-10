@@ -479,7 +479,9 @@ function csv(rows){const q=v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"'
   const head=['Date','Type','Amount','Mode','Account','Category','Received from / Paid to','Bill kept','Ref','Note'];
   const lines=rows.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,{in:'Received',out:'Spent',xfer:'Transfer'}[t.type],t.amount,t.method,
     t.type==='xfer'?(/^Cash deposit/.test(t.method)?'Cash → Bank':'Bank → Cash'):(t.method==='Cash'?'Cash':'Bank'),t.category,t.party,t.type==='out'?(t.bill?'Yes':'No'):'',t.ref,t.note].map(q).join(','));
-  return[head.join(','),...lines].join('\n')}
+  const sm=ty=>rows.filter(t=>t.type===ty).reduce((a,t)=>a+(+t.amount||0),0),r2=n=>Math.round(n*100)/100;
+  const tot=[['','TOTAL Received',r2(sm('in'))],['','TOTAL Spent',r2(sm('out'))]].map(r=>r.map(q).join(','));
+  return[head.join(','),...lines,'',...tot].join('\n')}
 async function fileOut(name,data,mime){
   try{const dl=window.claude&&claude.use?await claude.use('downloads'):null;if(dl){await dl.save({filename:name,data});return true}}catch(e){}
   if(!useLocal)return false;
@@ -642,7 +644,9 @@ function ocsv(rows){const q=v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"
   const lines=rows.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>oIsIn(t)
     ?['Received',t.date,t.item,t.category,t.amount,'',t.mode,'','',t.ref,t.note].map(q).join(',')
     :['Expense',t.date,t.item,t.category,t.amount,t.payer==='me'?'Utkarsh':'Company',t.mode,t.billing,t.invoice?'Yes':'No',t.ref,t.note].map(q).join(','));
-  return[head.join(','),...lines].join('\n')}
+  const ex=rows.filter(t=>!oIsIn(t)),sm=a=>Math.round(a.reduce((x,t)=>x+(+t.amount||0),0)*100)/100;
+  const tot=[['TOTAL Expenses','','','',sm(ex)],['TOTAL Paid by Utkarsh','','','',sm(ex.filter(t=>t.payer==='me'))],['TOTAL Paid by Company','','','',sm(ex.filter(t=>t.payer!=='me'))],['TOTAL Received','','','',sm(rows.filter(oIsIn))]].map(r=>r.map(q).join(','));
+  return[head.join(','),...lines,'',...tot].join('\n')}
 $('oExMonth').onclick=()=>exportCsv(otx.filter(t=>t.date.startsWith(oMonth)),'online-expenses-'+oMonth+'.csv',ocsv);
 $('oExAll').onclick=()=>exportCsv(otx,'online-expenses-all.csv',ocsv);
 $('oCpSum').onclick=async()=>{
@@ -685,6 +689,23 @@ const BUILD='20261210a';
     const m=t.match(/const BUILD='([^']+)'/);
     if(m&&m[1]!==BUILD){localStorage.setItem('upd-at',String(Date.now()));location.reload()}
   }catch(e){}
+})();
+
+/* ---------- pull down to refresh (standalone web app only) ---------- */
+(function(){
+  if(!(window.top===window&&!(window.claude&&claude.use)))return;
+  const ind=document.createElement('div');
+  ind.style.cssText='position:fixed;left:50%;top:0;transform:translate(-50%,-60px);z-index:50;padding:8px 16px;border-radius:99px;background:#222;color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .15s';
+  ind.textContent='↓ Pull to refresh';document.body.append(ind);
+  let y0=null,d=0;
+  const sheetOpen=()=>['sheet','oSheet'].some(i=>{const e=document.getElementById(i);return e&&!e.hidden});
+  addEventListener('touchstart',e=>{y0=(window.scrollY<=0&&!sheetOpen())?e.touches[0].clientY:null;d=0},{passive:true});
+  addEventListener('touchmove',e=>{if(y0==null)return;d=e.touches[0].clientY-y0;
+    if(d>10){ind.style.opacity='1';ind.style.transform='translate(-50%,'+(Math.min(d,140)*.5-10+(window.visualViewport?0:0))+'px)';ind.textContent=d>90?'Release to refresh':'↓ Pull to refresh'}
+    else{ind.style.opacity='0'}},{passive:true});
+  addEventListener('touchend',async()=>{
+    if(y0!=null&&d>90){ind.textContent='Updating…';try{await fetch(location.pathname,{cache:'reload'})}catch(e){}location.reload();return}
+    y0=null;d=0;ind.style.opacity='0';ind.style.transform='translate(-50%,-60px)'},{passive:true});
 })();
 </script>
 </body>
