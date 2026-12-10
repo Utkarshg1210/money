@@ -638,17 +638,17 @@ function oshift(d){let[y,m]=oMonth.split('-').map(Number);m+=d;if(m<1){m=12;y--}
 $('oPrev').onclick=()=>oshift(-1);$('oNext').onclick=()=>oshift(1);
 $('oQ').oninput=e=>{oQuery=e.target.value;renderOnline()};
 function ocsv(rows){const q=v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const head=['Type','Date','Item / vendor / from','Category / source','Amount','Paid by','Payment mode / received in','Billing','Reimbursement','Invoice saved','Ref','Note'];
+  const head=['Type','Date','Item / vendor / from','Category / source','Amount','Paid by','Payment mode / received in','Billing','Invoice saved','Ref','Note'];
   const lines=rows.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>oIsIn(t)
-    ?['Received',t.date,t.item,t.category,t.amount,'',t.mode,'','','',t.ref,t.note].map(q).join(',')
-    :['Expense',t.date,t.item,t.category,t.amount,t.payer==='me'?'Me':'Company',t.mode,t.billing,t.payer==='me'?(t.reimb==='done'?'Reimbursed':'Pending'):'',t.invoice?'Yes':'No',t.ref,t.note].map(q).join(','));
+    ?['Received',t.date,t.item,t.category,t.amount,'',t.mode,'','',t.ref,t.note].map(q).join(',')
+    :['Expense',t.date,t.item,t.category,t.amount,t.payer==='me'?'Utkarsh':'Company',t.mode,t.billing,t.invoice?'Yes':'No',t.ref,t.note].map(q).join(','));
   return[head.join(','),...lines].join('\n')}
 $('oExMonth').onclick=()=>exportCsv(otx.filter(t=>t.date.startsWith(oMonth)),'online-expenses-'+oMonth+'.csv',ocsv);
 $('oExAll').onclick=()=>exportCsv(otx,'online-expenses-all.csv',ocsv);
 $('oCpSum').onclick=async()=>{
   const mm=otx.filter(t=>t.date.startsWith(oMonth)),mt=mm.filter(t=>!oIsIn(t)),rc=mm.filter(oIsIn);const total=sumAmt(mt);
   const pend=sumAmt(otx.filter(t=>!oIsIn(t)&&t.payer==='me'&&t.reimb==='pending'));
-  const lines=['Online expenses — '+$('oLabel').textContent,'Total: '+money(total),'Paid by company: '+money(sumAmt(mt.filter(t=>t.payer==='company'))),'Paid by me: '+money(sumAmt(mt.filter(t=>t.payer==='me'))),'Received from company: '+money(sumAmt(rc)),'',...group(mt,t=>t.category||'Other').map(([k,v])=>'• '+k+': '+money(v)),'','To get back from company (all time): '+money(pend)];
+  const lines=['Online expenses — '+$('oLabel').textContent,'Total: '+money(total),'Paid by company: '+money(sumAmt(mt.filter(t=>t.payer==='company'))),'Paid by Utkarsh: '+money(sumAmt(mt.filter(t=>t.payer==='me'))),'Received from company: '+money(sumAmt(rc)),'',...group(mt,t=>t.category||'Other').map(([k,v])=>'• '+k+': '+money(v)),'','To get back from company (all time): '+money(pend)];
   try{await navigator.clipboard.writeText(lines.join('\n'));toast('Summary copied')}catch(e){toast('Copy not available here')}};
 
 /* ---------- backup / restore (both books) ---------- */
