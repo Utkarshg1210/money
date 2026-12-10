@@ -480,7 +480,7 @@ function csv(rows){const q=v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"'
   const lines=rows.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,{in:'Received',out:'Spent',xfer:'Transfer'}[t.type],t.amount,t.method,
     t.type==='xfer'?(/^Cash deposit/.test(t.method)?'Cash → Bank':'Bank → Cash'):(t.method==='Cash'?'Cash':'Bank'),t.category,t.party,t.type==='out'?(t.bill?'Yes':'No'):'',t.ref,t.note].map(q).join(','));
   const sm=ty=>rows.filter(t=>t.type===ty).reduce((a,t)=>a+(+t.amount||0),0),r2=n=>Math.round(n*100)/100;
-  const tot=[['','TOTAL Received',r2(sm('in'))],['','TOTAL Spent',r2(sm('out'))]].map(r=>r.map(q).join(','));
+  const tot=[['','TOTAL Spent',r2(sm('out'))],['','LESS: Received',r2(sm('in'))],['','AMOUNT TO BE RECEIVED (Spent - Received)',r2(sm('out')-sm('in'))]].map(r=>r.map(q).join(','));
   return[head.join(','),...lines,'',...tot].join('\n')}
 async function fileOut(name,data,mime){
   try{const dl=window.claude&&claude.use?await claude.use('downloads'):null;if(dl){await dl.save({filename:name,data});return true}}catch(e){}
@@ -645,7 +645,7 @@ function ocsv(rows){const q=v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"
     ?['Received',t.date,t.item,t.category,t.amount,'',t.mode,'','',t.ref,t.note].map(q).join(',')
     :['Expense',t.date,t.item,t.category,t.amount,t.payer==='me'?'Utkarsh':'Company',t.mode,t.billing,t.invoice?'Yes':'No',t.ref,t.note].map(q).join(','));
   const ex=rows.filter(t=>!oIsIn(t)),sm=a=>Math.round(a.reduce((x,t)=>x+(+t.amount||0),0)*100)/100;
-  const tot=[['TOTAL Expenses','','','',sm(ex)],['TOTAL Paid by Utkarsh','','','',sm(ex.filter(t=>t.payer==='me'))],['TOTAL Paid by Company','','','',sm(ex.filter(t=>t.payer!=='me'))],['TOTAL Received','','','',sm(rows.filter(oIsIn))]].map(r=>r.map(q).join(','));
+  const tot=[['TOTAL Expenses (all)','','','',sm(ex)],['LESS: Received','','','',sm(rows.filter(oIsIn))],['AMOUNT TO BE RECEIVED (Expenses - Received)','','','',Math.round((sm(ex)-sm(rows.filter(oIsIn)))*100)/100]].map(r=>r.map(q).join(','));
   return[head.join(','),...lines,'',...tot].join('\n')}
 $('oExMonth').onclick=()=>exportCsv(otx.filter(t=>t.date.startsWith(oMonth)),'online-expenses-'+oMonth+'.csv',ocsv);
 $('oExAll').onclick=()=>exportCsv(otx,'online-expenses-all.csv',ocsv);
