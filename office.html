@@ -515,6 +515,12 @@ let otx=[],col2=null,oMonth=today().slice(0,7),oFilter='all',oQuery='',oView='ou
 let oEditing=null,oDelArm=false,oF={type:'out',payer:'company',mode:'UPI',cat:'AI subscription',billing:'One-time',reimb:'pending'};
 const sumAmt=arr=>arr.reduce((s,t)=>s+(+t.amount||0),0);
 const oIsIn=t=>t.type==='in';
+/* To get back = paid by me − money back. Money back is the larger of Received entries and expenses marked
+   Reimbursed, so one repayment recorded both ways is not subtracted twice. */
+function oDue(){const mine=otx.filter(t=>!oIsIn(t)&&t.payer==='me'),paid=sumAmt(mine);
+  const back=Math.max(sumAmt(otx.filter(oIsIn)),sumAmt(mine.filter(t=>t.reimb==='done')));
+  return{paid,back,due:Math.max(0,Math.round((paid-back)*100)/100)}}
+const oSettled=(t,due)=>t.reimb==='done'||due===0;
 
 function setOView(v){oView=v;oFilter='all';oQuery='';$('oQ').value='';
   document.querySelectorAll('#oView button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
@@ -525,9 +531,9 @@ function renderOnline(){
   otx.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
   const inV=oView==='in';
   const exp=otx.filter(t=>!oIsIn(t)),rec=otx.filter(oIsIn);
-  const pend=exp.filter(t=>t.payer==='me'&&t.reimb==='pending');
-  $('oPend').textContent=money(sumAmt(pend));
-  $('oPendSub').textContent=pend.length?pend.length+(pend.length>1?' payments':' payment')+' waiting to be reimbursed':'Nothing pending';
+  const {paid,back,due}=oDue();
+  $('oPend').textContent=money(due);
+  $('oPendSub').textContent=due?'You paid '+money(paid)+' − got back '+money(back):'Nothing pending';
   const [y,m]=oMonth.split('-').map(Number);
   $('oLabel').textContent=new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   const inMonth=exp.filter(t=>(t.date||'').startsWith(oMonth)),recMonth=rec.filter(t=>(t.date||'').startsWith(oMonth));
@@ -557,8 +563,8 @@ function renderOnline(){
     if(!inV){
       if(oFilter==='company'&&t.payer!=='company')return false;
       if(oFilter==='me'&&t.payer!=='me')return false;
-      if(oFilter==='pending'&&!(t.payer==='me'&&t.reimb==='pending'))return false;
-      if(oFilter==='done'&&!(t.payer==='me'&&t.reimb==='done'))return false;
+      if(oFilter==='pending'&&!(t.payer==='me'&&!oSettled(t,due)))return false;
+      if(oFilter==='done'&&!(t.payer==='me'&&oSettled(t,due)))return false;
       if(oFilter==='subs'&&!(t.billing==='Monthly'||t.billing==='Yearly'))return false;
       if(oFilter==='noinv'&&t.invoice)return false}
     if(q&&![t.item,t.note,t.ref,t.category,t.mode,String(t.amount)].join(' ').toLowerCase().includes(q))return false;
@@ -569,9 +575,9 @@ function renderOnline(){
   for(const t of list){
     if(t.date!==cur){cur=t.date;const d=new Date(cur+'T00:00');
       box.append(h('div',{class:'day'},h('span',null,d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})),h('span',null,'')))}
-    box.append(orow(t))}
+    box.append(orow(t,due))}
 }
-function orow(t){
+function orow(t,due){
   if(oIsIn(t)){
     const sub=[t.category,t.mode,t.note].filter(Boolean).join(' · ');
     return h('button',{class:'tx',type:'button',onclick:()=>openOnline(t)},
@@ -579,7 +585,7 @@ function orow(t){
       h('div',{class:'mid'},h('div',{class:'t1'},t.item||t.category||'Received'),h('div',{class:'t2'},sub||' ')),
       h('div',{class:'amt num in'},'+'+money(t.amount)))}
   const sub=[t.category,t.mode,(t.billing&&t.billing!=='One-time')?t.billing:null,t.note].filter(Boolean).join(' · ');
-  const tag=t.payer==='company'?h('span',{class:'tag'},'company'):(t.reimb==='done'?h('span',{class:'tag'},'reimbursed'):h('span',{class:'tag warn'},'to get back'));
+  const tag=t.payer==='company'?h('span',{class:'tag'},'company'):(oSettled(t,due)?h('span',{class:'tag'},'reimbursed'):h('span',{class:'tag warn'},'to get back'));
   return h('button',{class:'tx',type:'button',onclick:()=>openOnline(t)},
     h('div',{class:'ic xfer'},OCAT_IC[t.category]||'•'),
     h('div',{class:'mid'},h('div',{class:'t1'},t.item||t.category||'Online expense',tag,t.invoice?null:h('span',{class:'tag warn'},'no invoice')),h('div',{class:'t2'},sub||' ')),
@@ -652,7 +658,7 @@ $('oExMonth').onclick=()=>exportCsv(otx.filter(t=>t.date.startsWith(oMonth)),'on
 $('oExAll').onclick=()=>exportCsv(otx,'online-expenses-all.csv',ocsv);
 $('oCpSum').onclick=async()=>{
   const mm=otx.filter(t=>t.date.startsWith(oMonth)),mt=mm.filter(t=>!oIsIn(t)),rc=mm.filter(oIsIn);const total=sumAmt(mt);
-  const pend=sumAmt(otx.filter(t=>!oIsIn(t)&&t.payer==='me'&&t.reimb==='pending'));
+  const pend=oDue().due;
   const lines=['Online expenses — '+$('oLabel').textContent,'Total: '+money(total),'Paid by company: '+money(sumAmt(mt.filter(t=>t.payer==='company'))),'Paid by Utkarsh: '+money(sumAmt(mt.filter(t=>t.payer==='me'))),'Received from company: '+money(sumAmt(rc)),'',...group(mt,t=>t.category||'Other').map(([k,v])=>'• '+k+': '+money(v)),'','To get back from company (all time): '+money(pend)];
   try{await navigator.clipboard.writeText(lines.join('\n'));toast('Summary copied')}catch(e){toast('Copy not available here')}};
 
@@ -681,7 +687,7 @@ if(location.hash==='#online')showTab('online');
 render();renderOnline();init();
 
 /* ---------- auto-update (standalone web app only) ---------- */
-const BUILD='20261210a';
+const BUILD='20261228a';
 (async function checkUpdate(){
   try{
     if(!(window.top===window&&!(window.claude&&claude.use)))return;
