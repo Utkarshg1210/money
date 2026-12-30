@@ -2,7 +2,7 @@
 
 Two single-file web apps, hosted with GitHub Pages.
 
-- `office.html` – Office Expense Book (Cash Office Expense and Online Expenses tabs)
+- `office.html` – Office Expense Book (Cash Office Expense and Online Expenses tabs, plus a Bills & reminders page)
 - `personal.html` – Personal Expenses (expenses and income)
 - `index.html` – links to both
 - `ukg-expenses-webpage/` – Official Expenses, a separate Android-ready cash book for someone else (own data, works offline, CSV export with Debit / Credit)
