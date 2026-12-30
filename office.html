@@ -59,7 +59,6 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute
 </nav>
 
 <div id="cashTab">
-<p class="foot" style="margin:0 4px 12px">Cash book for food, tea and small office items. Totals here are separate from Online Expenses.</p>
 
 <style>
 .bal{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -279,7 +278,6 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute
 <div class="rmonths" id="rMonths"></div>
 <div class="rstats" id="rStats"></div>
 <div id="rList"></div>
-<p class="foot" style="margin:22px 4px 0">Reminders show when you open the app, not as phone notifications. They are saved with Backup everything on the Cash Office Expense tab.</p>
 </div>
 
 <style>
@@ -891,7 +889,7 @@ if(hashTab()!=='cash')showTab(hashTab());
 render();renderOnline();renderRem();init();
 
 /* ---------- auto-update (standalone web app only) ---------- */
-const BUILD='20261230a';
+const BUILD='20261230b';
 (async function checkUpdate(){
   try{
     if(!(window.top===window&&!(window.claude&&claude.use)))return;
